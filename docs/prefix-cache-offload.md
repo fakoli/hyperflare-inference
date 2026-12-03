@@ -1465,11 +1465,11 @@ local disks, the manager can restore records it retained before shutdown.
 
 With only a pool configured and all ranks in one process, Flare registers a
 CPU-readable capture buffer. Its slot count is the larger of automatic intake
-and the largest GPU page capacity plus one row's slots, bounded by the host
+and one full single-sequence capture chain (`min(GPU page capacity, max_sequence_pages)` plus one row's slots), bounded by the host
 budget. All slots are available for capture. For GLM-5.3-Flash NVFP4 at TP4
 with 32 concurrent requests, automatic intake sets it to 11.0 GiB (1,664 slots);
-the full-chain floor is 7.1 GiB. Helios limits GPU page capacity so the buffer
-fits the host budget. If even the minimum page capacity plus one row does not
+the full-chain floor is 7.1 GiB. Helios limits GPU page capacity so one sequence chain plus one row
+fits the host budget. If even the capped minimum page capacity plus one row does not
 fit, startup fails with `host budget cannot hold a full pool capture`. Configure `--prefix-cache-memory` to choose
 the host memory explicitly. While the manager can accept
 records, each poll selects completed leaves for retirement, with up to four

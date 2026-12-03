@@ -3230,6 +3230,7 @@ fn offload_startup_and_restore_cover_every_tier_combination() {
                         input_staging: 0,
                         shard: None,
                         integrated: false,
+                        max_sequence_pages: None,
                     },
                     registrar.as_ref(),
                 )
@@ -3463,6 +3464,7 @@ fn prepared_pool_store(
             input_staging: 0,
             shard: None,
             integrated: false,
+            max_sequence_pages: None,
         },
         &OkRegistrar,
     )
