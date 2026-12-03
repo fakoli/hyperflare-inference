@@ -140,9 +140,13 @@ enum Delivery {
 fn parse_prefill_only_header(
     headers: &axum::http::HeaderMap,
 ) -> std::result::Result<bool, &'static str> {
-    let Some(value) = headers.get("x-flare-prefill-only") else {
+    let mut values = headers.get_all("x-flare-prefill-only").iter();
+    let Some(value) = values.next() else {
         return Ok(false);
     };
+    if values.next().is_some() {
+        return Err("x-flare-prefill-only must appear at most once");
+    }
     let text = value
         .to_str()
         .map_err(|_| "x-flare-prefill-only must be true or false")?
@@ -985,6 +989,11 @@ mod tests {
         let mut bad = axum::http::HeaderMap::new();
         bad.insert("x-flare-prefill-only", "maybe".parse().unwrap());
         assert!(parse_prefill_only_header(&bad).is_err());
+
+        let mut dup = axum::http::HeaderMap::new();
+        dup.append("x-flare-prefill-only", "true".parse().unwrap());
+        dup.append("x-flare-prefill-only", "false".parse().unwrap());
+        assert!(parse_prefill_only_header(&dup).is_err());
 
         let resp = prefill_http_response(
             "chatcmpl-1-2",

@@ -218,6 +218,10 @@ impl AnnounceTicket {
         let deadline = tokio::time::Instant::now() + timeout;
         loop {
             let notified = self.inner.notify.notified();
+            // Register the waiter before checking state so a concurrent set() + notify_waiters()
+            // between get() and await never drops the wakeup.
+            tokio::pin!(notified);
+            notified.as_mut().enable();
             match self.inner.get() {
                 AnnounceState::Confirmed => return true,
                 AnnounceState::Unconfirmed => return false,
@@ -273,5 +277,12 @@ mod tests {
         let inner_timeout = BarrierInner::new(AnnounceState::Pending);
         let timed = AnnounceTicket::new(inner_timeout, Box::new(|| {}));
         assert!(!timed.wait(Duration::from_millis(5)).await);
+
+        let inner_pre = BarrierInner::new(AnnounceState::Pending);
+        let ticket_pre = AnnounceTicket::new(inner_pre.clone(), Box::new(|| {}));
+        inner_pre.set(AnnounceState::Confirmed);
+        let start = tokio::time::Instant::now();
+        assert!(ticket_pre.wait(Duration::from_secs(5)).await);
+        assert!(start.elapsed() < Duration::from_secs(1));
     }
 }

@@ -1177,10 +1177,10 @@ checkpoint at the full prompt endpoint, waits for any attached Selene pool
 instance to confirm queued index announcements through an ordered barrier, and
 returns without emitting generated tokens or response-stream events.
 
-Valid header values are `true`, `1`, `false`, and `0` (case-insensitive); any
-other value or sending the header on `POST /v1/messages/count_tokens` or on a
-multi-prompt `/v1/completions` batch returns HTTP 400. Requests with
-`"stream": true` still return HTTP 200 JSON:
+Valid header values are `true`, `1`, `false`, and `0` (case-insensitive, sent at
+most once); any other value or enabling prefill-only (`true`/`1`) on
+`POST /v1/messages/count_tokens` or on a multi-prompt `/v1/completions` batch
+returns HTTP 400. Requests with `"stream": true` still return HTTP 200 JSON:
 
 ```json
 {
@@ -1201,7 +1201,8 @@ multi-prompt `/v1/completions` batch returns HTTP 400. Requests with
 ```
 
 Responses carry `X-Request-Id`, `X-Flare-Pool-Announced` (`true` or `false`),
-and `X-Flare-Checkpoint-Key` when a prompt-endpoint checkpoint is published.
+and `X-Flare-Checkpoint-Key` when a prompt-endpoint checkpoint is published
+(otherwise `checkpoint.key` is `null` and `X-Flare-Checkpoint-Key` is omitted).
 `X-Flare-Pool-Announced` is `false` when no Selene pool is attached or when the
 manager could not confirm the barrier within its 5-second window.
 
