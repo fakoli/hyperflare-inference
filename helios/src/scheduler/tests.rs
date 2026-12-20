@@ -3657,8 +3657,11 @@ fn inbound_waiters_count_only_the_tokens_above_their_admission_prefix() {
     scheduler.finish_inbound(ticket.key, true).unwrap();
     let stats = scheduler.stats();
     assert_eq!((stats.host_hits, stats.host_reused_tokens), (2, 192));
-    for handle in [first.handle, second.handle] {
-        assert_eq!(scheduler.request(handle).unwrap().phase, RequestPhase::Restore);
+    for (handle, host) in [(first.handle, 128), (second.handle, 64)] {
+        let request = scheduler.request(handle).unwrap();
+        assert_eq!(request.phase, RequestPhase::Restore);
+        assert_eq!(request.reused_prompt_tokens(), 128);
+        assert_eq!(request.inbound_reused_tokens(), host);
     }
 }
 

@@ -223,6 +223,7 @@ impl Prompt {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RequestTimings {
+    pub host_reused_tokens: u64,
     pub first_step_ns: Option<u64>,
     pub first_token_ns: Option<u64>,
     pub last_token_ns: Option<u64>,
@@ -4527,6 +4528,12 @@ impl<'a> Worker<'a> {
                 incoming.clear_pool_lookup();
             }
             incoming.restore_wait = RestoreWait::default();
+            let live = self.scheduler.request(handle)?;
+            // Failed restores retry with a fresh split. A parked generation
+            // carries its original prompt total and must keep the same split.
+            if parked.carried.reused_prompt_tokens.is_none() {
+                incoming.timings.get_mut().host_reused_tokens = live.inbound_reused_tokens();
+            }
             incoming.notify_admission(Ok(()));
             self.active[slot] = Some(Active {
                 request: handle,
@@ -4538,7 +4545,7 @@ impl<'a> Worker<'a> {
                 selected_images,
                 prepared_image: None,
                 carried: parked.carried,
-                checkpoint_accounting: self.scheduler.request(handle)?.checkpoint_accounting(),
+                checkpoint_accounting: live.checkpoint_accounting(),
                 held_logprobs: parked.held_logprobs,
                 reasoning: parked.reasoning,
                 pending_one_shot_park: None,

@@ -851,7 +851,11 @@ empty summary; opaque encrypted-only histories are rejected. Plaintext
   carry it on the usage chunk if requested, otherwise on the finish chunk.
   Messages uses `message_delta`; Responses HTTP SSE and WebSocket use
   `response.completed` / `response.incomplete` beside `response`. `cache_n` counts
-  reused prompt tokens and `prompt_n` counts the remaining uncached prompt tokens
+  reused prompt tokens. It equals `cache_gpu_n` (tokens matched on the GPU)
+  plus `cache_host_n` (additional tokens restored through the host store,
+  including disk and shared pool restores). These counts describe the
+  original prompt, excluding internal continuation work. `prompt_n` counts
+  the remaining uncached prompt tokens
   (gateways must not subtract `cache_n` from `prompt_n` again). `prompt_ms` spans
   the first forward graph submission (prefill/vision) to the first committed
   token. `predicted_n` counts generated tokens; `predicted_ms` spans the first to

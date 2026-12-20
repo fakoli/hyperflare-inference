@@ -920,6 +920,8 @@ impl Encoder {
         let accepted = timing.accepted_drafts;
         let mut value = json!({
             "cache_n": cache_n,
+            "cache_gpu_n": cache_n - timing.host_reused_tokens,
+            "cache_host_n": timing.host_reused_tokens,
             "prompt_n": prompt_n,
             "prompt_ms": prompt_ms,
             "prompt_per_token_ms": finite_ratio(prompt_ms, prompt_n as f64),

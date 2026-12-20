@@ -95,6 +95,7 @@ fn request_timings(
     accepted_drafts: u64,
 ) -> RequestTimings {
     RequestTimings {
+        host_reused_tokens: 0,
         first_step_ns,
         first_token_ns,
         last_token_ns,
@@ -1521,10 +1522,16 @@ fn final_timings_report_counts_rates_and_protocol_placement() {
         Protocol::Responses,
     ] {
         let mut enc = encoder(protocol);
-        enc.report_timings(0, request_timings(Some(1_000_000), Some(11_000_000), Some(31_000_000), 7, 5));
+        let timing = RequestTimings {
+            host_reused_tokens: 6,
+            ..request_timings(Some(1_000_000), Some(11_000_000), Some(31_000_000), 7, 5)
+        };
+        enc.report_timings(0, timing);
         let frames = enc.finish(0, Termination::Eos, 5, 9, None).unwrap();
         let expected = json!({
             "cache_n": 9,
+            "cache_gpu_n": 3,
+            "cache_host_n": 6,
             "prompt_n": 8,
             "prompt_ms": 10.0,
             "prompt_per_token_ms": 1.25,
@@ -1553,7 +1560,7 @@ fn final_timings_report_counts_rates_and_protocol_placement() {
                 assert_eq!(terminal.data["timings"], expected);
                 assert!(terminal.data["response"].get("timings").is_none());
                 let mut incomplete = encoder(protocol);
-                incomplete.report_timings(0, request_timings(Some(1_000_000), Some(11_000_000), Some(31_000_000), 7, 5));
+                incomplete.report_timings(0, timing);
                 let frames = incomplete.finish(0, Termination::OutputLimit, 5, 9, None).unwrap();
                 let terminal = frames.last().unwrap();
                 assert_eq!(terminal.data["type"], "response.incomplete");

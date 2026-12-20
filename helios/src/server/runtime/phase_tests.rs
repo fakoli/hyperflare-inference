@@ -3153,6 +3153,7 @@ fn host_hit_holds_the_request_inbound_until_the_restore_completes() {
     assert!(worker.service_store().unwrap());
     let stats = worker.scheduler.stats();
     assert_eq!((stats.host_hits, stats.host_reused_tokens), (1, 70));
+    assert_eq!(worker.active(handle).unwrap().incoming.timings.get().host_reused_tokens, 70);
     let live = worker.scheduler.request(handle).unwrap();
     assert_eq!(
         (live.phase, live.pages().count()),
@@ -3180,6 +3181,16 @@ fn host_hit_holds_the_request_inbound_until_the_restore_completes() {
         RequestPhase::Decode
     );
     assert_eq!(fixture.metrics.snapshot(false).prefill_tokens, 0);
+
+    // The restored prefix is GPU-resident when the continuation is admitted.
+    let tokens = worker.scheduler.request(handle).unwrap().tokens().to_vec();
+    worker.park_with_tokens(0, tokens, 1, 3, false).unwrap();
+    assert_eq!(worker.admit().unwrap(), ControlFlow::Continue(true));
+    let resumed = worker.active.iter().flatten().next().unwrap();
+    let live = worker.scheduler.request(resumed.request).unwrap();
+    assert_eq!(live.inbound_reused_tokens(), 0);
+    assert_eq!(resumed.carried.reused_prompt_tokens, Some(70));
+    assert_eq!(resumed.incoming.timings.get().host_reused_tokens, 70);
 }
 
 #[test]
@@ -3738,6 +3749,7 @@ fn failed_restores_readmit_the_request_without_the_host_store() {
         );
         assert_eq!(fixture.metrics.admitted.load(Ordering::Relaxed), 1);
         assert_eq!(worker.scheduler.stats().inbound_waiting, 0);
+        assert_eq!(worker.active(handle).unwrap().incoming.timings.get().host_reused_tokens, 0);
         advance(&mut worker, GraphKind::Init, 1, None);
         advance(&mut worker, GraphKind::Prefill, 2, None);
         advance(&mut worker, GraphKind::Prefill, 3, Some(1));
@@ -12324,6 +12336,8 @@ async fn http_final_responses_carry_request_timings_for_every_protocol() {
             assert_eq!(frames.iter().filter(|f| f.get("timings").is_some()).count(), 1);
             let timings = &terminal["timings"];
             assert_eq!(timings["cache_n"], 1, "{path} stream={stream}");
+            assert_eq!(timings["cache_gpu_n"], 1, "{path} stream={stream}");
+            assert_eq!(timings["cache_host_n"], 0, "{path} stream={stream}");
             assert_eq!(timings["prompt_ms"], 10.0, "{path} stream={stream}");
             assert_eq!(timings["predicted_n"], 1, "{path} stream={stream}");
             assert_eq!(timings["predicted_ms"], 0.0, "{path} stream={stream}");

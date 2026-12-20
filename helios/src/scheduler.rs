@@ -455,6 +455,9 @@ impl LiveRequest {
     pub fn reused_prompt_tokens(&self) -> u64 {
         self.admission_reused_tokens
     }
+    pub(crate) fn inbound_reused_tokens(&self) -> u64 {
+        self.inbound_reused_tokens
+    }
     pub(super) fn initial_prefill_tokens(&self) -> usize {
         self.prompt_tokens
             .saturating_sub(self.admission_reused_tokens as usize)
